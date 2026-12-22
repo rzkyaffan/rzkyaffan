@@ -1,17 +1,15 @@
-"""Membuat semua SVG animasi profil. Data diambil dari GitHub GraphQL API."""
-import json, os, sys, urllib.request
-from datetime import datetime, timezone
+"""Membuat SVG terminal animasi. Data diambil dari GitHub GraphQL API."""
+import json, math, os, sys, urllib.request
+from datetime import datetime, timedelta, timezone
 from html import escape
 
 USER = os.getenv("GH_USER", "rzkyaffan")
 # Bahasa yang disembunyikan, pisahkan koma. Contoh: "HTML,CSS"
 EXCLUDE = {x.strip().lower() for x in os.getenv("EXCLUDE_LANGS", "").split(",") if x.strip()}
-CY, VI, PK, TX, DIM, BG = "#ffb000", "#3d8b7d", "#ff5d45", "#f4ead5", "#a9b4c2", "#14213d"
-INK, PAPER, MINT = "#14213d", "#f4ead5", "#8fd5b5"
-MONO = "'JetBrains Mono','Fira Code',Consolas,monospace"
+CY = "#9ccc65"
 
 QUERY = """query($u:String!,$c:String){user(login:$u){
- followers{totalCount}
+ createdAt followers{totalCount}
  contributionsCollection{totalCommitContributions totalPullRequestContributions
   contributionCalendar{totalContributions weeks{contributionDays{contributionCount date}}}}
  repositories(first:100,after:$c,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC){
@@ -52,108 +50,117 @@ def fetch():
         cur += 1
     total = sum(s for s, _ in langs.values()) or 1
     top = sorted(((n, s * 100 / total, col) for n, (s, col) in langs.items()), key=lambda x: -x[1])[:6]
-    return dict(stars=stars, repos=repos["totalCount"], followers=u["followers"]["totalCount"],
+    return dict(created=u["createdAt"], stars=stars, repos=repos["totalCount"], followers=u["followers"]["totalCount"],
                 commits=cc["totalCommitContributions"], prs=cc["totalPullRequestContributions"],
                 total=cal["totalContributions"], cur=cur, best=best, langs=top, weeks=weeks)
 
-def svg(name, h, body, css="", bg=BG):
-    base = f"""text{{font-family:{MONO};fill:{TX}}}
-.in{{animation:in .8s ease-out both}}@keyframes in{{from{{opacity:0;transform:translateY(12px)}}}}
+W, H, CW = 1075, 700, 8
+GRN, YEL, WHT, PNK, LINE, ORG = "#a6d670", "#f2e96b", "#f4f4f4", "#ff8fb1", "#8d99a6", "#ffc66d"
 
-{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}"""
-    frame = f'<rect width="900" height="{h}" rx="6" fill="{bg}"/>'
-    with open(f"assets/{name}.svg", "w", encoding="utf-8") as f:
-        f.write(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 {h}" width="900" height="{h}">
-<style>{base}</style>
-{frame}{body}</svg>""")
+def text(x, y, s, fill=WHT, bold=False, cls="", delay=0):
+    s = str(s)
+    extra = f' class="{cls}" style="animation-delay:{delay:.2f}s"' if cls else ""
+    weight = ' font-weight="700"' if bold else ""
+    return (f'<text x="{x}" y="{y}" fill="{fill}" textLength="{len(s)*CW}" lengthAdjust="spacingAndGlyphs" '
+            f'xml:space="preserve"{weight}{extra}>{escape(s)}</text>')
 
-def t(x, y, s, size=14, fill=TX, extra=""):
-    return f'<text x="{x}" y="{y}" font-size="{size}" style="fill:{fill}" {extra}>{escape(str(s))}</text>'
+def art():
+    """Pakai assets/art.txt kalau ada; kalau tidak, gambar bunga geometris."""
+    if os.path.exists("assets/art.txt"):
+        with open("assets/art.txt", encoding="utf-8") as f:
+            return [l.rstrip()[:52] for l in f.read().splitlines()][:28]
+    rows = []
+    for j in range(23):
+        row = ""
+        for i in range(48):
+            x, y = (i - 23.5) / 23.5, (j - 11) / 11
+            r, a = math.hypot(x, y), math.atan2(y, x)
+            petal = .62 + .38 * abs(math.cos(4 * a))
+            v = math.cos(r * 17 - 2 * math.cos(8 * a))
+            row += " " if r > petal or v < -.35 else ".:-=+*#"[min(6, int((v + .35) / 1.35 * 7))]
+        rows.append(row.rstrip())
+    return rows
 
-def hero():
-    b = "".join(f'<circle class="star" cx="{(i*137)%880+10}" cy="{(i*71)%200+10}" r="{1+i%3*.5}" fill="{TX}" style="animation-delay:-{i%7*.6}s"/>' for i in range(60))
-    b += f'<circle class="sun" cx="450" cy="210" r="105" fill="{PK}"/><rect y="210" width="900" height="90" fill="#0d172e"/>'
-    b += "".join(f'<path d="M450 210L{x} 300" stroke="{VI}" opacity=".35"/>' for x in range(-450, 1400, 110))
-    b += "".join(f'<rect class="floor" x="20" y="210" width="860" height="1" fill="{CY}" style="animation-delay:-{i*.5}s"/>' for i in range(6))
-    for rx, ry, dur, col, rot in ((300, 62, 9, CY, -8), (340, 80, 14, PK, 7)):
-        p = f"M{450-rx} 120a{rx} {ry} 0 1 0 {2*rx} 0a{rx} {ry} 0 1 0 -{2*rx} 0"
-        b += f'<g transform="rotate({rot} 450 120)"><path d="{p}" fill="none" stroke="{col}" opacity=".25"/><circle r="5" fill="{col}"><animateMotion dur="{dur}s" repeatCount="indefinite" path="{p}"/></circle></g>'
-    big = 'text-anchor="middle" font-weight="800" letter-spacing="8"'
-    b += t(450, 140, "RZKYAFFAN", 66, MINT, big + ' class="g1"') + t(450, 140, "RZKYAFFAN", 66, INK, big + ' class="g2"') + t(450, 140, "RZKYAFFAN", 66, TX, big)
-    lines = ['System.out.println("Hello, World!");', "Building clean and scalable code.", "Java, OOP, and backend systems."]
-    b += f'<rect x="250" y="161" width="400" height="28" rx="4" fill="{INK}"/>'
-    for i, s in enumerate(lines):
-        w = len(s) * 10
-        x = 450 - w / 2
-        k = i / 3
-        times = f"0;{k:.3f};{k+.17:.3f};{k+.31:.3f};{k+.333:.3f};1" if i else "0;0.17;0.31;0.333;1"
-        vals = f"0;0;{w};{w};0;0" if i else f"0;{w};{w};0;0"
-        b += f'<clipPath id="c{i}"><rect x="{x}" y="160" height="30" width="0"><animate attributeName="width" dur="12s" repeatCount="indefinite" keyTimes="{times}" values="{vals}"/></rect></clipPath>'
-        b += t(x, 180, s, 16, CY, f'clip-path="url(#c{i})" textLength="{w}"')
-    svg("hero", 300, b, """.star{animation:tw 4s ease-in-out infinite}@keyframes tw{50%{opacity:.1}}
-.floor{animation:fl 3s cubic-bezier(.6,0,1,1) infinite}@keyframes fl{from{transform:translateY(0);opacity:0}to{transform:translateY(86px);opacity:.8}}
-.sun{animation:su 6s ease-in-out infinite}@keyframes su{50%{transform:translateY(-10px)}}
-.g1{animation:g1 4s steps(1) infinite}.g2{transform:translate(5px,5px)}
-@keyframes g1{0%,100%{opacity:0}92%{opacity:1;transform:translate(-8px,0)}}""")
+def terminal(d):
+    out = []
+    step = [0.9]  # jeda muncul baris demi baris
+    def add(x, y, s, fill=WHT, bold=False):
+        step[0] += .04
+        out.append(text(x, y, s, fill, bold, "l", step[0]))
 
-def about():
-    rows = ["developer:", '  name: "Rifan"', "  focus:", '    - "Object-Oriented Programming (Java)"',
-            '    - "Backend Development"', '    - "Clean Code & System Design"',
-            '  current_status: "Learning, Building, and Shipping Code"']
-    b = "".join(f'<circle cx="{28+i*20}" cy="26" r="6" fill="{c}"/>' for i, c in enumerate((PK, CY, VI)))
-    b += t(450, 31, "about_me.yml", 13, "#4a5568", 'text-anchor="middle"')
-    for i, r in enumerate(rows):
-        b += t(40, 70 + i*26, r, 15, "#c2361f" if r.endswith(":") else INK, f'xml:space="preserve" class="in" style="fill:{"#c2361f" if r.endswith(":") else INK};animation-delay:{i*.35}s"').replace(f' style="fill:{"#c2361f" if r.endswith(":") else INK}" ', " ", 1)
-    b += f'<rect class="cur" x="520" y="214" width="9" height="17" fill="{PK}"/>'
-    svg("about", 250, b, ".cur{animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}", PAPER)
+    for i, row in enumerate(art()):
+        out.append(text(62, 150 + i * 17, row, PNK, True, "l", 1 + i * .05))
 
-def stack():
-    names = ["Java", "Git", "GitHub", "VS Code", "MySQL", "Linux"]
-    chips = "".join(f'<g transform="translate({i*150},0)"><rect x="10" y="22" width="130" height="46" rx="4" fill="{(PAPER, CY, MINT)[i%3]}" fill-opacity="1"/>{t(75, 51, n, 15, INK, "text-anchor=\"middle\" font-weight=\"700\"")}</g>' for i, n in enumerate(names))
-    b = f'<clipPath id="v"><rect x="16" width="868" height="90"/></clipPath><g clip-path="url(#v)"><g class="mq">{chips}<g transform="translate(900,0)">{chips}</g></g></g>'
-    svg("stack", 90, b, ".mq{animation:mq 18s linear infinite}@keyframes mq{to{transform:translateX(-900px)}}", PK)
+    add(487, 120, "Hey,", WHT, True); add(527, 120, "Rifan", GRN)
 
-def stats(d):
-    items = [("Total stars", "stars"), ("Commits, 1 thn", "commits"), ("Pull requests", "prs"), ("Repo publik", "repos"),
-             ("Kontribusi, 1 thn", "total"), ("Streak sekarang", "cur"), ("Streak terpanjang", "best"), ("Followers", "followers")]
-    b = t(30, 40, "Statistik GitHub", 18, CY)
-    for i, (label, key) in enumerate(items):
-        x, y = 30 + i % 4 * 212, 60 + i // 4 * 90
-        fill = {0: CY, 4: PK, 5: MINT}.get(i)
-        num, sub = (INK, INK) if fill else (TX, DIM)
-        b += f'<g class="in" style="animation-delay:{i*.12}s"><rect x="{x}" y="{y}" width="204" height="78" rx="4" fill="{fill or "#1f3056"}"/>'
-        b += t(x+16, y+42, d.get(key, "--"), 30, num, 'font-weight="700"') + t(x+16, y+64, label, 12, sub) + "</g>"
-    svg("stats", 250, b)
+    def box(y, title, rows, color):
+        height = len(rows) * 17 + 16
+        mid, half = 663, len(title) * CW / 2 + 10
+        out.append(f'<path d="M{mid-half} {y}H491V{y+height}H836V{y}H{mid+half}" fill="none" stroke="{LINE}" class="l" style="animation-delay:{step[0]:.2f}s"/>')
+        add(int(mid - len(title) * CW / 2), y + 4, title, color)
+        for k, (key, value, pct) in enumerate(rows):
+            yy = y + 21 + k * 17
+            out.append(f'<path d="M491 {yy-4}h12" stroke="{color}"/>')
+            add(511, yy, key, color, True)
+            add(599, yy, value)
+            if pct is not None:
+                bx = 599 + len(value) * CW + 8
+                n = max(0, min(12, round(pct / 100 * 12)))
+                add(bx, yy, "[", LINE)
+                for c in range(12):
+                    on = c < n
+                    out.append(f'<rect x="{bx+9+c*8}" y="{yy-8 if on else yy-5}" width="{6 if on else 2}" height="{7 if on else 2}" fill="{GRN if on else LINE}" class="l" style="animation-delay:{step[0]+c*.05:.2f}s"/>')
+                add(bx + 9 + 96, yy, "]", LINE)
+                add(bx + 9 + 112, yy, ("<1%" if 0 < pct < 1 else f"{pct:.0f}%"), WHT, True)
+        return y + height + 30
 
-def languages(d):
-    langs = d.get("langs") or []
-    b = t(30, 40, "Bahasa paling sering dipakai", 18, CY)
-    if not langs:
-        b += t(30, 90, "Menunggu sinkronisasi pertama. Jalankan workflow di tab Actions.", 14, DIM)
-    for i, (n, pct, col) in enumerate(langs):
-        y = 72 + i * 32
-        b += t(30, y+10, n, 14) + f'<rect x="190" y="{y}" width="580" height="10" rx="5" fill="#2b3d66"/>'
-        b += f'<rect class="bar" x="190" y="{y}" width="{max(pct*5.8, 4):.1f}" height="10" rx="5" fill="{(CY, PK, MINT, TX, "#6fa8dc", "#c9a0dc")[i]}" style="animation-delay:{i*.15}s"/>'
-        b += t(870, y+10, f"{pct:.1f}%", 13, DIM, 'text-anchor="end"')
-    b += f'<rect class="scan" x="190" y="64" width="3" height="{max(len(langs),1)*32}" fill="{CY}"/>' if langs else ""
-    svg("languages", 90 + max(len(langs), 1) * 32, b, """.bar{transform-box:fill-box;transform-origin:left;animation:gr 1.4s cubic-bezier(.2,.8,.2,1) both}@keyframes gr{from{transform:scaleX(0)}}
-.scan{opacity:.35;animation:sc 4s linear infinite}@keyframes sc{to{transform:translateX(580px)}}""")
+    v = lambda k: d.get(k, "-")
+    y = box(150, "GitHub", [
+        ("REPOS", f"{v('repos')} public", None),
+        ("STARS", f"{v('stars')} earned", None),
+        ("COMMITS", f"{v('commits')} (12 months)", None),
+        ("CONTRIB", f"{v('total')} (12 months)", None),
+        ("STREAK", f"{v('cur')} days / best {v('best')}", None),
+    ], GRN)
+    langs = [("LANG", f"{n[:14]:<14}", p) for n, p, _ in d.get("langs", [])[:5]] or [("LANG", "waiting for sync", None)]
+    y = box(y, "Languages", langs, GRN)
 
-def activity(d):
-    weeks = d.get("weeks") or [[0]*7 for _ in range(53)]
-    peak = max((c for w in weeks for c in w), default=0) or 1
-    b = t(30, 40, "Matriks kontribusi, 12 bulan", 18, CY)
-    for i, w in enumerate(weeks[-53:]):
-        for j, c in enumerate(w):
-            col = "#1f3056" if not c else ("#2f6b63", MINT, CY, PK)[min(3, int(c / peak * 3.99))]
-            b += f'<rect class="cell" x="{32+i*15.8:.1f}" y="{62+j*15.8:.1f}" width="12" height="12" rx="3" fill="{col}" style="animation-delay:{(i+j)*.06:.2f}s"/>'
-    b += f'<rect class="beam" x="30" y="58" width="4" height="116" fill="{CY}"/>'
-    stamp = "Update: " + datetime.now(timezone.utc).strftime("%d-%m-%Y %H:%M UTC") if d else "Menunggu sinkronisasi pertama"
-    b += t(870, 192, stamp, 11, DIM, 'text-anchor="end"')
-    svg("activity", 205, b, """.cell{animation:pu 5s ease-in-out infinite}@keyframes pu{6%{opacity:.25}14%{opacity:1}}
-.beam{opacity:.5;animation:be 6s linear infinite}@keyframes be{to{transform:translateX(836px)}}""")
+    now = datetime.now(timezone(timedelta(hours=7)))  # WIB
+    stamp = now.strftime("%Y-%m-%d %H:%M:%S")
+    y = box(y, "Session", [("LOGIN", f"{USER} // {stamp}", None)], GRN)
+    up = "-"
+    if d.get("created"):
+        days = (now - datetime.fromisoformat(d["created"].replace("Z", "+00:00"))).days
+        up = f"{days // 365} years, {days % 365} days"
+    y = box(y, "Uptime / Date", [("UPTIME", up, None), ("DATE", stamp, None)], YEL)
+
+    add(487, y + 6, "Bonsoir! Rifan.", ORG, True)
+    for i, c in enumerate(("#a0a0a0", "#fff", "#0ff", "#f0f", "#22f", "#fc0", "#0f0", "#f22")):
+        out.append(f'<circle cx="{499+i*16}" cy="{y+36}" r="4" fill="{c}" class="dot" style="animation-delay:{i*.2}s"/>')
+    end = y + 72
+
+    height = end + 74
+    cmd = "PS C:\\Users\\Rifan>"
+    frame = f"""<rect width="{W}" height="{height}" fill="#0b140d"/>
+<g filter="url(#blur)"><ellipse cx="930" cy="20" rx="260" ry="190" fill="#b9e67a"/><ellipse cx="520" cy="{height}" rx="300" ry="170" fill="#5f8f45"/><ellipse cx="1060" cy="{height-200}" rx="130" ry="220" fill="#2f5b33"/></g>
+<rect x="39" y="42" width="994" height="{height-87}" rx="10" fill="#161a16" fill-opacity=".86" stroke="#7f9468"/>
+<path d="M40 82V52q0-9 9-9H1023q9 0 9 9V82Z" fill="#2b2d2b"/>
+<path d="M47 82V60q0-9 9-9H278q9 0 9 9V82Z" fill="#000"/>
+<rect x="57" y="59" width="15" height="14" rx="2" fill="none" stroke="#ddd"/>
+<path d="M260 61l10 10m0-10l-10 10M303 66h12m-6-6v12M334 64l4 4 4-4M912 62h10M958 58h9v9h-9zM1004 57l10 10m0-10l-10 10" stroke="#e8e8e8" fill="none"/>"""
+    head = text(57, 70, ">_", "#ddd") + text(82, 71, "pwsh", WHT, True) + text(47, 103, "PowerShell 7.6.3", "#d4f06a")
+    prompt = (text(47, end, cmd, "#d4f06a", False, "l", step[0] + .5) +
+              f'<rect class="cur" x="{47+(len(cmd)+1)*CW}" y="{end+2}" width="9" height="3" fill="#bfe4ff"/>')
+    with open("assets/terminal.svg", "w", encoding="utf-8") as f:
+        f.write(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" width="{W}" height="{height}">
+<style>text{{font-family:'Cascadia Mono','Cascadia Code',Consolas,'DejaVu Sans Mono',monospace;font-size:13.5px}}
+.l{{animation:l .25s ease-out both}}@keyframes l{{from{{opacity:0;transform:translateX(-6px)}}}}
+.cur{{animation:b 1s steps(1) infinite}}@keyframes b{{50%{{opacity:0}}}}
+.dot{{animation:d 2.4s ease-in-out infinite}}@keyframes d{{20%{{opacity:.25}}}}
+@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
+<defs><filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="55"/></filter></defs>
+{frame}{head}{"".join(out)}{prompt}</svg>""")
 
 if __name__ == "__main__":
     os.makedirs("assets", exist_ok=True)
-    data = {} if "--placeholder" in sys.argv else fetch()
-    hero(); about(); stack(); stats(data); languages(data); activity(data)
+    terminal({} if "--placeholder" in sys.argv else fetch())
