@@ -1,7 +1,8 @@
-<img src="./assets/terminal.svg" width="100%" alt="Terminal statistik GitHub Rifan"/>
+<img src="./assets/terminal.svg?v=9" width="100%" alt="Terminal statistik GitHub Rifan"/>
 
 <p align="center">
-  <a href="https://github.com/rzkyaffan">GitHub</a> &nbsp;&nbsp;&nbsp;
-  <a href="https://linkedin.com/in/rzkyaffan">LinkedIn</a> &nbsp;&nbsp;&nbsp;
-  <a href="mailto:emailkamu@example.com">Email</a>
+  <a href="https://github.com/rzkyaffan"><img src="./assets/btn-github.svg" width="24%" alt="GitHub"/></a>
+  <a href="https://id.linkedin.com/in/affandi-rohman-rizky-hardika-402a0928b"><img src="./assets/btn-linkedin.svg" width="24%" alt="LinkedIn"/></a>
+  <a href="https://www.instagram.com/ryefann/"><img src="./assets/btn-instagram.svg" width="24%" alt="Instagram"/></a>
+  <a href="https://x.com/hebatkamutu"><img src="./assets/btn-x.svg" width="24%" alt="X / Twitter"/></a>
 </p>
