@@ -83,83 +83,113 @@ def art():
 
 def terminal(d):
     out = []
-    step = [0.9]  # jeda muncul baris demi baris
-    def add(x, y, s, fill=WHT, bold=False):
-        step[0] += .04
-        out.append(text(x, y, s, fill, bold, "l", step[0]))
+    step = [0.0]
+    def add(x, y, s, fill=WHT, bold=False, delay=None):
+        if delay is None:
+            step[0] += .02
+            delay = step[0]
+        out.append(text(x, y, s, fill, bold, "l", delay))
 
+    def typed(y, s, fill=WHT, x=32, speed=.045):
+        """Efek ketikan: teks dibuka per karakter."""
+        n, i = len(s), len(out)
+        out.append(f'<clipPath id="t{i}"><rect x="{x}" y="{y-14}" height="20" width="{n*CW}">'
+                   f'<animate attributeName="width" dur="{step[0] + n*speed:.2f}s" calcMode="discrete" '
+                   f'values="{";".join(["0"] + [str(k*CW) for k in range(n+1)])}" '
+                   f'keyTimes="{";".join(["0"] + [f"{(step[0]+k*speed)/(step[0]+n*speed):.4f}" for k in range(n+1)])}"/></rect></clipPath>'
+                   f'<g clip-path="url(#t{i})">{text(x, y, s, fill)}</g>')
+        step[0] += n * speed + .25
+
+    def prompt(y, cmd):
+        add(32, y, "PS C:\\Users\\Rifan>", "#d4f06a", delay=step[0])
+        typed(y, cmd, YEL, x=32 + 19 * CW, speed=.07)
+
+    # 1. perkenalan
+    add(32, 76, "PowerShell 7.6.3", "#d4f06a", delay=0)
+    prompt(108, "whoami")
+    typed(134, "Hi there! My name is Rifan.", GRN)
+    typed(154, "I'm a technology student at Universitas Brawijaya.")
+    typed(174, "I love Java, OOP, backend development, and clean code.")
+
+    # 2. ringkasan
+    prompt(214, "fetch")
     for i, row in enumerate(art()):
-        out.append(text(62, 150 + i * 17, row, PNK, True, "l", 1 + i * .05))
+        add(62, 256 + i * 16, row, PNK, True, step[0] + i * .03)
 
-    add(487, 120, "Hey,", WHT, True); add(527, 120, "Rifan", GRN)
-
-    def box(y, title, rows, color):
-        height = len(rows) * 17 + 16
-        mid, half = 663, len(title) * CW / 2 + 10
-        out.append(f'<path d="M{mid-half} {y}H491V{y+height}H836V{y}H{mid+half}" fill="none" stroke="{LINE}" class="l" style="animation-delay:{step[0]:.2f}s"/>')
-        add(int(mid - len(title) * CW / 2), y + 4, title, color)
-        for k, (key, value, pct) in enumerate(rows):
-            yy = y + 21 + k * 17
-            out.append(f'<path d="M491 {yy-4}h12" stroke="{color}"/>')
-            add(511, yy, key, color, True)
-            add(599, yy, value)
-            if pct is not None:
-                bx = 599 + len(value) * CW + 8
-                n = max(0, min(12, round(pct / 100 * 12)))
-                add(bx, yy, "[", LINE)
-                for c in range(12):
-                    on = c < n
-                    out.append(f'<rect x="{bx+9+c*8}" y="{yy-8 if on else yy-5}" width="{6 if on else 2}" height="{7 if on else 2}" fill="{GRN if on else LINE}" class="l" style="animation-delay:{step[0]+c*.05:.2f}s"/>')
-                add(bx + 9 + 96, yy, "]", LINE)
-                add(bx + 9 + 112, yy, ("<1%" if 0 < pct < 1 else f"{pct:.0f}%"), WHT, True)
-        return y + height + 30
+    def title(y, name, color=GRN, x=32, w=1011):
+        add(x, y, name, color, True)
+        sx = x + len(name) * CW + 12
+        out.append(f'<path d="M{sx} {y-4}H{x+w}" stroke="{LINE}" opacity=".6" class="l" style="animation-delay:{step[0]:.2f}s"/>')
 
     v = lambda k: d.get(k, "-")
-    y = box(150, "GitHub", [
-        ("REPOS", f"{v('repos')} public", None),
-        ("STARS", f"{v('stars')} earned", None),
-        ("COMMITS", f"{v('commits')} (12 months)", None),
-        ("CONTRIB", f"{v('total')} (12 months)", None),
-        ("STREAK", f"{v('cur')} days / best {v('best')}", None),
-    ], GRN)
-    langs = [("LANG", f"{n[:14]:<14}", p) for n, p, _ in d.get("langs", [])[:5]] or [("LANG", "waiting for sync", None)]
-    y = box(y, "Languages", langs, GRN)
-
-    now = datetime.now(timezone(timedelta(hours=7)))  # WIB
-    stamp = now.strftime("%Y-%m-%d %H:%M:%S")
-    y = box(y, "Session", [("LOGIN", f"{USER} // {stamp}", None)], GRN)
     up = "-"
+    now = datetime.now(timezone(timedelta(hours=7)))  # WIB
     if d.get("created"):
         days = (now - datetime.fromisoformat(d["created"].replace("Z", "+00:00"))).days
         up = f"{days // 365} years, {days % 365} days"
-    y = box(y, "Uptime / Date", [("UPTIME", up, None), ("DATE", stamp, None)], YEL)
+    title(250, "GitHub", x=520, w=523)
+    for k, (key, value) in enumerate((("REPOS", f"{v('repos')} public"), ("STARS", f"{v('stars')} earned"),
+            ("COMMITS", f"{v('commits')} (12 months)"), ("CONTRIB", f"{v('total')} (12 months)"),
+            ("PRS", f"{v('prs')} (12 months)"), ("STREAK", f"{v('cur')} days / best {v('best')}"),
+            ("FOLLOWERS", v('followers')), ("UPTIME", up), ("SYNCED", now.strftime("%Y-%m-%d %H:%M WIB")))):
+        add(520, 276 + k * 20, key, GRN, True)
+        add(624, 276 + k * 20, value)
 
-    add(487, y + 6, "Bonsoir! Rifan.", ORG, True)
-    for i, c in enumerate(("#a0a0a0", "#fff", "#0ff", "#f0f", "#22f", "#fc0", "#0f0", "#f22")):
-        out.append(f'<circle cx="{499+i*16}" cy="{y+36}" r="4" fill="{c}" class="dot" style="animation-delay:{i*.2}s"/>')
-    end = y + 72
+    # 3. grafik bahasa: donut + batang
+    prompt(660, "stats --languages")
+    title(694, "Most used languages")
+    langs = d.get("langs", [])[:6]
+    colors = [GRN, PNK, YEL, "#7fd4ff", ORG, "#c5a3ff"]
+    total = sum(p for _, p, _ in langs) or 1
+    out.append('<circle cx="170" cy="800" r="70" fill="none" stroke="#2b332b" stroke-width="24"/>')
+    offset = 0
+    for i, (n, p, _) in enumerate(langs):
+        share = p / total * 100
+        out.append(f'<circle cx="170" cy="800" r="70" fill="none" stroke="{colors[i]}" stroke-width="24" pathLength="100" '
+                   f'stroke-dasharray="{share:.2f} {100-share:.2f}" stroke-dashoffset="{-offset:.2f}" transform="rotate(-90 170 800)" '
+                   f'class="seg" style="animation-delay:{step[0]+i*.2:.2f}s"/>')
+        offset += share
+        y = 736 + i * 26
+        add(310, y, n[:14], colors[i], True)
+        out.append(f'<rect x="440" y="{y-10}" width="520" height="11" fill="#2b332b"/>'
+                   f'<rect x="440" y="{y-10}" width="{max(p*5.2, 3):.1f}" height="11" fill="{colors[i]}" class="bar" style="animation-delay:{step[0]+i*.15:.2f}s"/>')
+        add(976, y, f"{p:.1f}%")
+    if not langs:
+        add(310, 800, "waiting for sync")
 
-    height = end + 74
-    cmd = "PS C:\\Users\\Rifan>"
-    frame = f"""<rect width="{W}" height="{height}" fill="#0b140d"/>
-<g filter="url(#blur)"><ellipse cx="930" cy="20" rx="260" ry="190" fill="#b9e67a"/><ellipse cx="520" cy="{height}" rx="300" ry="170" fill="#5f8f45"/><ellipse cx="1060" cy="{height-200}" rx="130" ry="220" fill="#2f5b33"/></g>
-<rect x="39" y="42" width="994" height="{height-87}" rx="10" fill="#161a16" fill-opacity=".86" stroke="#7f9468"/>
-<path d="M40 82V52q0-9 9-9H1023q9 0 9 9V82Z" fill="#2b2d2b"/>
-<path d="M47 82V60q0-9 9-9H278q9 0 9 9V82Z" fill="#000"/>
-<rect x="57" y="59" width="15" height="14" rx="2" fill="none" stroke="#ddd"/>
-<path d="M260 61l10 10m0-10l-10 10M303 66h12m-6-6v12M334 64l4 4 4-4M912 62h10M958 58h9v9h-9zM1004 57l10 10m0-10l-10 10" stroke="#e8e8e8" fill="none"/>"""
-    head = text(57, 70, ">_", "#ddd") + text(82, 71, "pwsh", WHT, True) + text(47, 103, "PowerShell 7.6.3", "#d4f06a")
-    prompt = (text(47, end, cmd, "#d4f06a", False, "l", step[0] + .5) +
-              f'<rect class="cur" x="{47+(len(cmd)+1)*CW}" y="{end+2}" width="9" height="3" fill="#bfe4ff"/>')
+    # 4. grafik kontribusi mingguan
+    prompt(910, "stats --activity")
+    title(944, "Contributions per week, last 12 months")
+    weekly = [sum(w) for w in d.get("weeks", [])][-53:] or [0] * 53
+    peak = max(weekly) or 1
+    for k in range(3):
+        gy = 970 + k * 55
+        out.append(f'<path d="M72 {gy}H1043" stroke="{LINE}" opacity=".2"/>')
+        add(32, gy + 4, f"{peak * (2-k) / 2:g}", LINE)
+    for i, c in enumerate(weekly):
+        h = c / peak * 110
+        out.append(f'<rect x="{76+i*18.2:.1f}" y="{1080-max(h, 2):.1f}" width="12" height="{max(h, 2):.1f}" '
+                   f'fill="{GRN if c else LINE}" class="up" style="animation-delay:{step[0]+i*.025:.2f}s"/>')
+    step[0] += 1.4
+
+    height = 1140
+    add(32, height - 20, "PS C:\\Users\\Rifan>", "#d4f06a", delay=step[0])
+    out.append(f'<rect class="cur" x="{32+19*CW}" y="{height-22}" width="9" height="3" fill="#bfe4ff"/>')
+
+    frame = f"""<rect width="{W}" height="{height}" rx="10" fill="#161a16"/>
+<path d="M0 44V10q0-10 10-10H{W-10}q10 0 10 10V44Z" fill="#2b2d2b"/>
+<path d="M8 44V18q0-10 10-10H240q10 0 10 10V44Z" fill="#161a16"/>
+<path d="M222 21l10 10m0-10l-10 10M266 26h12m-6-6v12M298 24l4 4 4-4M956 24h10M1000 19h9v9h-9zM1043 19l10 10m0-10l-10 10" stroke="#e8e8e8" fill="none"/>"""
+    head = text(20, 31, ">_", "#ddd") + text(44, 31, "pwsh", WHT, True)
     with open("assets/terminal.svg", "w", encoding="utf-8") as f:
         f.write(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" width="{W}" height="{height}">
 <style>text{{font-family:'Cascadia Mono','Cascadia Code',Consolas,'DejaVu Sans Mono',monospace;font-size:13.5px}}
-.l{{animation:l .25s ease-out both}}@keyframes l{{from{{opacity:0;transform:translateX(-6px)}}}}
-.cur{{animation:b 1s steps(1) infinite}}@keyframes b{{50%{{opacity:0}}}}
-.dot{{animation:d 2.4s ease-in-out infinite}}@keyframes d{{20%{{opacity:.25}}}}
+.l{{animation:l .25s ease-out both}}@keyframes l{{from{{opacity:0}}}}
+.bar{{transform-box:fill-box;transform-origin:left;animation:bx 1.2s ease-out both}}@keyframes bx{{from{{transform:scaleX(0)}}}}
+.up{{transform-box:fill-box;transform-origin:bottom;animation:by .8s ease-out both}}@keyframes by{{from{{transform:scaleY(0)}}}}
+.seg{{animation:l .8s ease-out both}}.cur{{animation:b 1s steps(1) infinite}}@keyframes b{{50%{{opacity:0}}}}
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
-<defs><filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="55"/></filter></defs>
-{frame}{head}{"".join(out)}{prompt}</svg>""")
+{frame}{head}{"".join(out)}</svg>""")
 
 if __name__ == "__main__":
     os.makedirs("assets", exist_ok=True)
