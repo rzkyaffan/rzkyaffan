@@ -14,10 +14,10 @@ QUERY = """query($u:String!,$c:String){user(login:$u){
   contributionCalendar{totalContributions weeks{contributionDays{contributionCount date}}}}
  repositories(first:100,after:$c,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC){
   totalCount pageInfo{hasNextPage endCursor}
-  nodes{stargazerCount languages(first:20){edges{size node{name color}}}}}}}"""
+  nodes{name description pushedAt primaryLanguage{name} stargazerCount languages(first:20){edges{size node{name color}}}}}}}"""
 
 def fetch():
-    cursor, stars, langs = None, 0, {}
+    cursor, stars, langs, projects = None, 0, {}, []
     while True:
         req = urllib.request.Request("https://api.github.com/graphql",
             data=json.dumps({"query": QUERY, "variables": {"u": USER, "c": cursor}}).encode(),
@@ -29,6 +29,9 @@ def fetch():
         repos = u["repositories"]
         for r in repos["nodes"]:
             stars += r["stargazerCount"]
+            if r["name"].lower() != USER.lower():
+                projects.append(dict(name=r["name"], desc=r["description"] or "No description yet",
+                    lang=(r["primaryLanguage"] or {}).get("name", "-"), stars=r["stargazerCount"], pushed=r["pushedAt"] or ""))
             for e in r["languages"]["edges"]:
                 n = e["node"]["name"]
                 if n.lower() in EXCLUDE: continue
@@ -36,6 +39,11 @@ def fetch():
                 langs[n] = (size + e["size"], e["node"]["color"] or CY)
         if not repos["pageInfo"]["hasNextPage"]: break
         cursor = repos["pageInfo"]["endCursor"]
+    # FEATURED="repo-a,repo-b" untuk memilih sendiri; kalau kosong: bintang terbanyak, lalu terbaru
+    pick = [x.strip().lower() for x in os.getenv("FEATURED", "").split(",") if x.strip()]
+    projects.sort(key=lambda p: (p["stars"], p["pushed"]), reverse=True)
+    if pick:
+        projects = sorted((p for p in projects if p["name"].lower() in pick), key=lambda p: pick.index(p["name"].lower()))
     cc = u["contributionsCollection"]
     cal = cc["contributionCalendar"]
     weeks = [[d["contributionCount"] for d in w["contributionDays"]] for w in cal["weeks"]]
@@ -50,7 +58,7 @@ def fetch():
         cur += 1
     total = sum(s for s, _ in langs.values()) or 1
     top = sorted(((n, s * 100 / total, col) for n, (s, col) in langs.items()), key=lambda x: -x[1])[:6]
-    return dict(created=u["createdAt"], stars=stars, repos=repos["totalCount"], followers=u["followers"]["totalCount"],
+    return dict(projects=projects[:4], created=u["createdAt"], stars=stars, repos=repos["totalCount"], followers=u["followers"]["totalCount"],
                 commits=cc["totalCommitContributions"], prs=cc["totalPullRequestContributions"],
                 total=cal["totalContributions"], cur=cur, best=best, langs=top, weeks=weeks)
 
@@ -182,14 +190,77 @@ def terminal(d):
     # cincin HUD berputar di sekitar donat
     for r, dash, dur, turn in ((90, "2 10", 14, 360), (52, "40 20", 7, -360)):
         out.append(f'<circle cx="170" cy="800" r="{r}" fill="none" stroke="{GRN}" opacity=".55" stroke-dasharray="{dash}"><animateTransform attributeName="transform" type="rotate" from="0 170 800" to="{turn} 170 800" dur="{dur}s" repeatCount="indefinite"/></circle>')
-    # gelombang sinyal di bawah panel statistik
-    for i in range(52):
-        out.append(f'<rect x="{520+i*10}" y="470" width="3" height="60" fill="{GRN if i % 3 else ORG}" opacity=".7" class="eq" style="animation-delay:-{(i*37%23)/10:.1f}s"/>')
+    # kucing piksel: berlari dan melompati "bug"
+    body = ["..............X...X.", "..............XX.XX.", "X.............XXXXX.", "XX............XEXEX.",
+            ".X...XXXXXXXXXXXXXX.", ".XXXXXXXXXXXXXXXXX..", "....XXXXXXXXXXXX...."]
+    legs = (["...XX.XX....XX.XX...", "..XX...XX..XX...XX.."], ["......XXXX....XXXX..", ".......XX......XX..."])
+    px = lambda rows, top: "".join(f'<rect x="{580+i*4}" y="{top+j*4}" width="4" height="4" fill="{PNK if c == "E" else GRN}"/>'
+                                   for j, row in enumerate(rows) for i, c in enumerate(row) if c != ".")
+    loop = 'dur="2.4s" repeatCount="indefinite"'
+    out.append(f'<path d="M520 537H1043" stroke="{ORG}" stroke-width="3"/>')
+    out.append(f'<path d="M520 545H1043" stroke="{ORG}" stroke-width="2" stroke-dasharray="18 14"><animate attributeName="stroke-dashoffset" from="0" to="64" dur=".4s" repeatCount="indefinite"/></path>')
+    for i in range(14):  # bintang melintas
+        sx, sy = 540 + (i * 137) % 490, 458 + (i * 29) % 56
+        out.append(f'<rect x="{sx}" y="{sy}" width="{6+i%3*5}" height="1.5" fill="{WHT if i % 3 else ORG}" opacity=".35">'
+                   f'<animate attributeName="x" values="1035;525" dur="{1.6+i%4*.5}s" begin="-{i*.37:.2f}s" repeatCount="indefinite"/></rect>')
+    # bug (rintangan) tiba di posisi kucing tepat di tengah lompatan
+    out.append(f'<g><path d="M0 535l8-16 8 16z" fill="{PNK}"/><animateTransform attributeName="transform" type="translate" values="1027 0;520 0" {loop}/></g>')
+    cat = "".join(f'<path d="M{574-k*4} {511+k*9}h-{30-k*6}" stroke="{PNK if k == 1 else ORG}" stroke-width="3">'
+                  f'<animate attributeName="opacity" values="1;.2;1" dur="{.3+k*.1:.1f}s" repeatCount="indefinite"/></path>' for k in range(3))
+    for f, frame in enumerate(legs):
+        vis = "visible;hidden" if f == 0 else "hidden;visible"
+        cat += f'<g>{px(frame, 527)}<animate attributeName="visibility" values="{vis}" calcMode="discrete" dur=".24s" repeatCount="indefinite"/></g>'
+    cat += px(body, 499)
+    out.append(f'<g>{cat}<animateTransform attributeName="transform" type="translate" {loop} calcMode="spline" '
+               f'values="0 0;0 0;0 -42;0 0;0 0" keyTimes="0;0.56;0.73;0.90;1" keySplines="0 0 1 1;.2 .7 .5 1;.5 0 .8 .3;0 0 1 1"/></g>')
+    add(971, 455, "cat.exe", LINE)
+
     # sudut HUD
     for x, y, w, h in ((500, 232, 563, 318),):
         out.append(f'<path d="M{x} {y+14}V{y}H{x+14}M{x+w-14} {y}H{x+w}V{y+14}M{x+w} {y+h-14}V{y+h}H{x+w-14}M{x+14} {y+h}H{x}V{y+h-14}" fill="none" stroke="{GRN}" opacity=".6"/>')
 
-    height = 1180
+    # 5. proyek
+    prompt(1140, "ls projects")
+    title(1174, "Featured repositories")
+    projects = d.get("projects", [])
+    for i, p in enumerate(projects):
+        y = 1202 + i * 46
+        add(32, y, p["name"][:38], GRN, True)
+        add(372, y, p["lang"][:14], PNK)
+        add(520, y, f"* {p['stars']}", WHT)
+        add(600, y, "updated " + p["pushed"][:10], LINE)
+        desc = " ".join(p["desc"].split())
+        add(32, y + 19, desc if len(desc) <= 112 else desc[:109] + "...", WHT)
+    if not projects:
+        add(32, 1202, "waiting for sync", LINE)
+
+    # 6. catatan belajar (edit sesukamu)
+    prompt(1412, "cat learning.log")
+    for i, (tag, note) in enumerate((("[NOW] ", "Java OOP: inheritance and method overriding"),
+                                     ("[NEXT]", "Backend development with Java and MySQL"),
+                                     ("[GOAL]", "Clean code and solid system design"))):
+        add(32, 1442 + i * 22, tag, PNK if i == 0 else LINE, True)
+        typed(1442 + i * 22, note, WHT, x=96)
+
+    # 7. snake memakan kotak kontribusi
+    prompt(1528, "snake --contributions")
+    weeks = (d.get("weeks") or [[0] * 7 for _ in range(53)])[-53:]
+    gx, gy, gap, dur = 82, 1556, 17, 24
+    order = [(c, r) for c in range(len(weeks)) for r in (range(len(weeks[c])) if c % 2 == 0 else reversed(range(len(weeks[c]))))]
+    pos = [(gx + c * gap, gy + r * gap) for c, r in order]
+    for k, ((c, r), (x, y)) in enumerate(zip(order, pos)):
+        n = weeks[c][r]
+        out.append(f'<rect x="{x-6}" y="{y-6}" width="12" height="12" rx="2" fill="#303030"/>')
+        if n:
+            eat = max(k / (len(order) - 1), .0005)
+            out.append(f'<rect x="{x-6}" y="{y-6}" width="12" height="12" rx="2" fill="{ORG if n < 3 else PNK if n < 6 else WHT}">'
+                       f'<animate attributeName="opacity" dur="{dur}s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;{min(eat, .9999):.4f}"/></rect>')
+    route = "M" + "L".join(f"{x} {y}" for x, y in pos)
+    for i in range(7, -1, -1):
+        out.append(f'<rect x="-7" y="-7" width="14" height="14" rx="4" fill="{GRN}" opacity="{1 - i * .1:.1f}">'
+                   f'<animateMotion dur="{dur}s" begin="{i * dur / len(order):.3f}s" repeatCount="indefinite" path="{route}"/></rect>')
+
+    height = 1740
     add(32, height - 24, "PS C:\\Users\\Rifan>", YEL, delay=step[0])
     cmds = ["echo 'Thanks for visiting my profile!'", "git commit -m 'keep learning'", "java Rifan.java"]
     x, total_t = 32 + 19 * CW, 12
