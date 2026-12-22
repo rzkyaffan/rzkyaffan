@@ -55,7 +55,7 @@ def fetch():
                 total=cal["totalContributions"], cur=cur, best=best, langs=top, weeks=weeks)
 
 W, H, CW = 1075, 700, 8
-GRN, YEL, WHT, PNK, LINE, ORG = "#a6d670", "#f2e96b", "#f4f4f4", "#ff8fb1", "#8d99a6", "#ffc66d"
+GRN, YEL, WHT, PNK, LINE, ORG = "#5ee6ff", "#7dffc4", "#e8f4ff", "#ff7eb6", "#5d7290", "#b69cff"
 
 def text(x, y, s, fill=WHT, bold=False, cls="", delay=0):
     s = str(s)
@@ -86,11 +86,11 @@ def terminal(d):
     step = [0.0]
     def add(x, y, s, fill=WHT, bold=False, delay=None):
         if delay is None:
-            step[0] += .02
+            step[0] += .008
             delay = step[0]
         out.append(text(x, y, s, fill, bold, "l", delay))
 
-    def typed(y, s, fill=WHT, x=32, speed=.045):
+    def typed(y, s, fill=WHT, x=32, speed=.016):
         """Efek ketikan: teks dibuka per karakter."""
         n, i = len(s), len(out)
         out.append(f'<clipPath id="t{i}"><rect x="{x}" y="{y-14}" height="20" width="{n*CW}">'
@@ -98,23 +98,23 @@ def terminal(d):
                    f'values="{";".join(["0"] + [str(k*CW) for k in range(n+1)])}" '
                    f'keyTimes="{";".join(["0"] + [f"{(step[0]+k*speed)/(step[0]+n*speed):.4f}" for k in range(n+1)])}"/></rect></clipPath>'
                    f'<g clip-path="url(#t{i})">{text(x, y, s, fill)}</g>')
-        step[0] += n * speed + .25
+        step[0] += n * speed + .08
 
     def prompt(y, cmd):
-        add(32, y, "PS C:\\Users\\Rifan>", "#d4f06a", delay=step[0])
-        typed(y, cmd, YEL, x=32 + 19 * CW, speed=.07)
+        add(32, y, "PS C:\\Users\\Rifan>", YEL, delay=step[0])
+        typed(y, cmd, YEL, x=32 + 19 * CW, speed=.035)
 
     # 1. perkenalan
-    add(32, 76, "PowerShell 7.6.3", "#d4f06a", delay=0)
+    add(32, 76, "PowerShell 7.6.3", YEL, delay=0)
     prompt(108, "whoami")
     typed(134, "Hi there! My name is Rifan.", GRN)
-    typed(154, "I'm a technology student at Universitas Brawijaya.")
+    typed(154, "I'm an Information Technology student at Universitas Brawijaya.")
     typed(174, "I love Java, OOP, backend development, and clean code.")
 
     # 2. ringkasan
     prompt(214, "fetch")
     for i, row in enumerate(art()):
-        add(62, 256 + i * 16, row, PNK, True, step[0] + i * .03)
+        add(62, 256 + i * 16, row, "url(#flow)", True, step[0] + i * .012)
 
     def title(y, name, color=GRN, x=32, w=1011):
         add(x, y, name, color, True)
@@ -139,9 +139,9 @@ def terminal(d):
     prompt(660, "stats --languages")
     title(694, "Most used languages")
     langs = d.get("langs", [])[:6]
-    colors = [GRN, PNK, YEL, "#7fd4ff", ORG, "#c5a3ff"]
+    colors = [GRN, PNK, YEL, "#ffd166", ORG, "#ff8a5b"]
     total = sum(p for _, p, _ in langs) or 1
-    out.append('<circle cx="170" cy="800" r="70" fill="none" stroke="#2b332b" stroke-width="24"/>')
+    out.append('<circle cx="170" cy="800" r="70" fill="none" stroke="#132033" stroke-width="24"/>')
     offset = 0
     for i, (n, p, _) in enumerate(langs):
         share = p / total * 100
@@ -151,7 +151,7 @@ def terminal(d):
         offset += share
         y = 736 + i * 26
         add(310, y, n[:14], colors[i], True)
-        out.append(f'<rect x="440" y="{y-10}" width="520" height="11" fill="#2b332b"/>'
+        out.append(f'<rect x="440" y="{y-10}" width="520" height="11" fill="#132033"/>'
                    f'<rect x="440" y="{y-10}" width="{max(p*5.2, 3):.1f}" height="11" fill="{colors[i]}" class="bar" style="animation-delay:{step[0]+i*.15:.2f}s"/>')
         add(976, y, f"{p:.1f}%")
     if not langs:
@@ -164,22 +164,68 @@ def terminal(d):
     peak = max(weekly) or 1
     for k in range(3):
         gy = 970 + k * 55
-        out.append(f'<path d="M72 {gy}H1043" stroke="{LINE}" opacity=".2"/>')
+        out.append(f'<path d="M72 {gy}H1043" stroke="{LINE}" opacity=".3" stroke-dasharray="2 5"/>')
         add(32, gy + 4, f"{peak * (2-k) / 2:g}", LINE)
-    for i, c in enumerate(weekly):
-        h = c / peak * 110
-        out.append(f'<rect x="{76+i*18.2:.1f}" y="{1080-max(h, 2):.1f}" width="12" height="{max(h, 2):.1f}" '
-                   f'fill="{GRN if c else LINE}" class="up" style="animation-delay:{step[0]+i*.025:.2f}s"/>')
-    step[0] += 1.4
+    pts = [(76 + i * 960 / max(len(weekly) - 1, 1), 1080 - c / peak * 110) for i, c in enumerate(weekly)]
+    path = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
+    t0 = step[0]
+    out.append(f'<path d="{path}L{pts[-1][0]:.1f} 1080L76 1080Z" fill="url(#area)" class="seg" style="animation-delay:{t0+.6:.2f}s"/>')
+    for width, op in ((8, .18), (2, 1)):
+        out.append(f'<path d="{path}" fill="none" stroke="{GRN}" stroke-width="{width}" stroke-opacity="{op}" stroke-linejoin="round" pathLength="1" class="draw" style="animation-delay:{t0:.2f}s"/>')
+    for i, ((x, y), c) in enumerate(zip(pts, weekly)):
+        if c:
+            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{YEL}" class="pulse" style="animation-delay:{i*.07:.2f}s"/>')
+    out.append(f'<circle r="4" fill="#fff" opacity="0"><set attributeName="opacity" to="1" begin="{t0+1.2:.2f}s"/><animateMotion begin="{t0+1.2:.2f}s" dur="5s" repeatCount="indefinite" path="{path}"/></circle>')
+    add(72, 1100, "12 months ago", LINE); add(1003, 1100, "today", LINE)
+    # cincin HUD berputar di sekitar donat
+    for r, dash, dur, turn in ((90, "2 10", 14, 360), (52, "40 20", 7, -360)):
+        out.append(f'<circle cx="170" cy="800" r="{r}" fill="none" stroke="{GRN}" opacity=".55" stroke-dasharray="{dash}"><animateTransform attributeName="transform" type="rotate" from="0 170 800" to="{turn} 170 800" dur="{dur}s" repeatCount="indefinite"/></circle>')
+    # gelombang sinyal di bawah panel statistik
+    for i in range(52):
+        out.append(f'<rect x="{520+i*10}" y="470" width="3" height="60" fill="{GRN if i % 3 else ORG}" opacity=".7" class="eq" style="animation-delay:-{(i*37%23)/10:.1f}s"/>')
+    # sudut HUD
+    for x, y, w, h in ((500, 232, 563, 318),):
+        out.append(f'<path d="M{x} {y+14}V{y}H{x+14}M{x+w-14} {y}H{x+w}V{y+14}M{x+w} {y+h-14}V{y+h}H{x+w-14}M{x+14} {y+h}H{x}V{y+h-14}" fill="none" stroke="{GRN}" opacity=".6"/>')
 
-    height = 1140
-    add(32, height - 20, "PS C:\\Users\\Rifan>", "#d4f06a", delay=step[0])
-    out.append(f'<rect class="cur" x="{32+19*CW}" y="{height-22}" width="9" height="3" fill="#bfe4ff"/>')
+    height = 1180
+    add(32, height - 24, "PS C:\\Users\\Rifan>", YEL, delay=step[0])
+    cmds = ["echo 'Thanks for visiting my profile!'", "git commit -m 'keep learning'", "java Rifan.java"]
+    x, total_t = 32 + 19 * CW, 12
+    for i, c in enumerate(cmds):
+        n, start = len(c), i / 3
+        keys = [0.0] + [start + k / n * .15 for k in range(n + 1)] + [start + .31]
+        vals = [0] + [k * CW for k in range(n + 1)] + [0]
+        if i == 0:
+            keys, vals = keys[1:], vals[1:]
+        keys.append(1.0); vals.append(vals[-1])
+        keytimes = ";".join(f"{k:.4f}" for k in keys)
+        values = ";".join(map(str, vals))
+        cursor_x = ";".join(str(x + v + 2) for v in vals)
+        anim = f'dur="{total_t}s" begin="{step[0]:.2f}s" repeatCount="indefinite" calcMode="discrete" keyTimes="{keytimes}"'
+        out.append(f'<clipPath id="loop{i}"><rect x="{x}" y="{height-38}" width="0" height="20"><animate attributeName="width" {anim} values="{values}"/></rect></clipPath>'
+                   f'<g clip-path="url(#loop{i})">{text(x, height-24, c, WHT)}</g>')
+        show = "visible;hidden;hidden" if i == 0 else "hidden;visible;hidden"
+        when = "0;0.3333;1" if i == 0 else f"0;{start:.4f};{min(start+.3333, 1):.4f}"
+        out.append(f'<rect x="{x+2}" y="{height-26}" width="9" height="3" fill="{GRN}" visibility="hidden">'
+                   f'<animate attributeName="visibility" dur="{total_t}s" begin="{step[0]:.2f}s" repeatCount="indefinite" calcMode="discrete" keyTimes="{when}" values="{show}"/>'
+                   f'<animate attributeName="x" {anim} values="{cursor_x}"/></rect>')
 
-    frame = f"""<rect width="{W}" height="{height}" rx="10" fill="#161a16"/>
-<path d="M0 44V10q0-10 10-10H{W-10}q10 0 10 10V44Z" fill="#2b2d2b"/>
-<path d="M8 44V18q0-10 10-10H240q10 0 10 10V44Z" fill="#161a16"/>
-<path d="M222 21l10 10m0-10l-10 10M266 26h12m-6-6v12M298 24l4 4 4-4M956 24h10M1000 19h9v9h-9zM1043 19l10 10m0-10l-10 10" stroke="#e8e8e8" fill="none"/>"""
+    frame = f"""<defs>
+<linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="0" spreadMethod="repeat">
+<stop stop-color="{PNK}"/><stop offset=".5" stop-color="{ORG}"/><stop offset="1" stop-color="{PNK}"/>
+<animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="400 0" dur="4s" repeatCount="indefinite"/></linearGradient>
+<linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{GRN}" stop-opacity=".35"/><stop offset="1" stop-color="{GRN}" stop-opacity="0"/></linearGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{GRN}" stop-opacity="0"/><stop offset="1" stop-color="{GRN}" stop-opacity=".09"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="{GRN}" stroke-opacity=".055"/></pattern></defs>
+<rect width="{W}" height="{height}" rx="10" fill="#060a12"/>
+<rect y="44" width="{W}" height="{height-54}" fill="url(#grid)"/>
+<rect y="-120" width="{W}" height="120" fill="url(#beam)"><animate attributeName="y" from="-76" to="{height}" dur="6s" repeatCount="indefinite"/></rect>
+<path d="M0 44V10q0-10 10-10H{W-10}q10 0 10 10V44Z" fill="#0d1524"/>
+<path d="M8 44V18q0-10 10-10H240q10 0 10 10V44Z" fill="#060a12"/>
+<path d="M18 8H240" stroke="{GRN}" stroke-width="2"/>
+<rect x="1" y="1" width="{W-2}" height="{height-2}" rx="10" fill="none" stroke="#1b2b44" stroke-width="2"/>
+<rect x="1" y="1" width="{W-2}" height="{height-2}" rx="10" fill="none" stroke="{GRN}" stroke-width="2" pathLength="100" stroke-dasharray="12 88"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="7s" repeatCount="indefinite"/></rect>
+<path d="M222 21l10 10m0-10l-10 10M266 26h12m-6-6v12M298 24l4 4 4-4M956 24h10M1000 19h9v9h-9zM1043 19l10 10m0-10l-10 10" stroke="#e8f4ff" fill="none"/>"""
     head = text(20, 31, ">_", "#ddd") + text(44, 31, "pwsh", WHT, True)
     with open("assets/terminal.svg", "w", encoding="utf-8") as f:
         f.write(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" width="{W}" height="{height}">
@@ -187,7 +233,7 @@ def terminal(d):
 .l{{animation:l .25s ease-out both}}@keyframes l{{from{{opacity:0}}}}
 .bar{{transform-box:fill-box;transform-origin:left;animation:bx 1.2s ease-out both}}@keyframes bx{{from{{transform:scaleX(0)}}}}
 .up{{transform-box:fill-box;transform-origin:bottom;animation:by .8s ease-out both}}@keyframes by{{from{{transform:scaleY(0)}}}}
-.seg{{animation:l .8s ease-out both}}.cur{{animation:b 1s steps(1) infinite}}@keyframes b{{50%{{opacity:0}}}}
+.seg{{animation:l .8s ease-out both}}.draw{{stroke-dasharray:1;animation:dr 1.2s ease-out both}}@keyframes dr{{from{{stroke-dashoffset:1}}}}.pulse{{animation:pu 2.4s ease-in-out infinite}}@keyframes pu{{50%{{opacity:.3}}}}.eq{{transform-box:fill-box;transform-origin:center;animation:eq 1.6s ease-in-out infinite alternate}}@keyframes eq{{from{{transform:scaleY(.08)}}to{{transform:scaleY(.9)}}}}.cur{{animation:b 1s steps(1) infinite}}@keyframes b{{50%{{opacity:0}}}}
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
 {frame}{head}{"".join(out)}</svg>""")
 
