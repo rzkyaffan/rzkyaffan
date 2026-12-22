@@ -55,7 +55,8 @@ def fetch():
                 total=cal["totalContributions"], cur=cur, best=best, langs=top, weeks=weeks)
 
 W, H, CW = 1075, 700, 8
-GRN, YEL, WHT, PNK, LINE, ORG = "#5ee6ff", "#7dffc4", "#e8f4ff", "#ff7eb6", "#5d7290", "#b69cff"
+# Palet: Cyber Lime, Neon Fuchsia, Electric Indigo, Graphite Black
+GRN, YEL, WHT, PNK, LINE, ORG = "#CFFF04", "#FF2E9A", "#FFFFFF", "#FF2E9A", "#8c8c8c", "#5D00FF"
 
 def text(x, y, s, fill=WHT, bold=False, cls="", delay=0):
     s = str(s)
@@ -102,7 +103,7 @@ def terminal(d):
 
     def prompt(y, cmd):
         add(32, y, "PS C:\\Users\\Rifan>", YEL, delay=step[0])
-        typed(y, cmd, YEL, x=32 + 19 * CW, speed=.035)
+        typed(y, cmd, GRN, x=32 + 19 * CW, speed=.035)
 
     # 1. perkenalan
     add(32, 76, "PowerShell 7.6.3", YEL, delay=0)
@@ -139,9 +140,9 @@ def terminal(d):
     prompt(660, "stats --languages")
     title(694, "Most used languages")
     langs = d.get("langs", [])[:6]
-    colors = [GRN, PNK, YEL, "#ffd166", ORG, "#ff8a5b"]
+    colors = [GRN, PNK, ORG, WHT, "#a066ff", LINE]
     total = sum(p for _, p, _ in langs) or 1
-    out.append('<circle cx="170" cy="800" r="70" fill="none" stroke="#132033" stroke-width="24"/>')
+    out.append('<circle cx="170" cy="800" r="70" fill="none" stroke="#303030" stroke-width="24"/>')
     offset = 0
     for i, (n, p, _) in enumerate(langs):
         share = p / total * 100
@@ -150,8 +151,9 @@ def terminal(d):
                    f'class="seg" style="animation-delay:{step[0]+i*.2:.2f}s"/>')
         offset += share
         y = 736 + i * 26
-        add(310, y, n[:14], colors[i], True)
-        out.append(f'<rect x="440" y="{y-10}" width="520" height="11" fill="#132033"/>'
+        add(310, y, n[:14], WHT, True)
+        out.append(f'<rect x="292" y="{y-10}" width="10" height="10" fill="{colors[i]}"/>')
+        out.append(f'<rect x="440" y="{y-10}" width="520" height="11" fill="#303030"/>'
                    f'<rect x="440" y="{y-10}" width="{max(p*5.2, 3):.1f}" height="11" fill="{colors[i]}" class="bar" style="animation-delay:{step[0]+i*.15:.2f}s"/>')
         add(976, y, f"{p:.1f}%")
     if not langs:
@@ -212,18 +214,18 @@ def terminal(d):
 
     frame = f"""<defs>
 <linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="0" spreadMethod="repeat">
-<stop stop-color="{PNK}"/><stop offset=".5" stop-color="{ORG}"/><stop offset="1" stop-color="{PNK}"/>
+<stop stop-color="{PNK}"/><stop offset=".5" stop-color="#a64dff"/><stop offset="1" stop-color="{PNK}"/>
 <animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="400 0" dur="4s" repeatCount="indefinite"/></linearGradient>
 <linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{GRN}" stop-opacity=".35"/><stop offset="1" stop-color="{GRN}" stop-opacity="0"/></linearGradient>
 <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{GRN}" stop-opacity="0"/><stop offset="1" stop-color="{GRN}" stop-opacity=".09"/></linearGradient>
 <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="{GRN}" stroke-opacity=".055"/></pattern></defs>
-<rect width="{W}" height="{height}" rx="10" fill="#060a12"/>
+<rect width="{W}" height="{height}" rx="10" fill="#1C1C1C"/>
 <rect y="44" width="{W}" height="{height-54}" fill="url(#grid)"/>
 <rect y="-120" width="{W}" height="120" fill="url(#beam)"><animate attributeName="y" from="-76" to="{height}" dur="6s" repeatCount="indefinite"/></rect>
-<path d="M0 44V10q0-10 10-10H{W-10}q10 0 10 10V44Z" fill="#0d1524"/>
-<path d="M8 44V18q0-10 10-10H240q10 0 10 10V44Z" fill="#060a12"/>
+<path d="M0 44V10q0-10 10-10H{W-10}q10 0 10 10V44Z" fill="{ORG}"/>
+<path d="M8 44V18q0-10 10-10H240q10 0 10 10V44Z" fill="#1C1C1C"/>
 <path d="M18 8H240" stroke="{GRN}" stroke-width="2"/>
-<rect x="1" y="1" width="{W-2}" height="{height-2}" rx="10" fill="none" stroke="#1b2b44" stroke-width="2"/>
+<rect x="1" y="1" width="{W-2}" height="{height-2}" rx="10" fill="none" stroke="#5D00FF" stroke-width="2"/>
 <rect x="1" y="1" width="{W-2}" height="{height-2}" rx="10" fill="none" stroke="{GRN}" stroke-width="2" pathLength="100" stroke-dasharray="12 88"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="7s" repeatCount="indefinite"/></rect>
 <path d="M222 21l10 10m0-10l-10 10M266 26h12m-6-6v12M298 24l4 4 4-4M956 24h10M1000 19h9v9h-9zM1043 19l10 10m0-10l-10 10" stroke="#e8f4ff" fill="none"/>"""
     head = text(20, 31, ">_", "#ddd") + text(44, 31, "pwsh", WHT, True)
